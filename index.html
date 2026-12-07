@@ -49,6 +49,13 @@ html,body{height:100%;overflow:hidden}
 #app[data-sheet="1"] .panel .row,#app[data-sheet="1"] .panel .msg,#app[data-sheet="1"] .panel .opt{margin-top:7px}
 #app[data-sheet="1"] .panel .msg{padding:5px 12px}
 #app[data-sheet="1"] .panel input[type=range]{height:26px}
+body{font-size:clamp(20px,2.6vh,25px)}
+#app[data-sheet="1"]>.panel{font-size:clamp(20px,2.7vh,28px);line-height:1.45;max-height:64vh}
+#app[data-sheet="1"] .panel h2{font-size:1.25em}
+#app[data-sheet="1"] .talk b{font-size:1.1em}
+#app[data-sheet="1"] .panel button{padding:6px 18px}
+.row .msg{font-size:1.05em}.row .msg small{font-size:.85em}
+#tags span{font-size:19px}
 </style>
 </head>
 <body>
@@ -212,15 +219,19 @@ function mesh(pos,nor){const a=gl.createBuffer(),b=gl.createBuffer();gl.bindBuff
 // 회전체: [반지름,높이] 윤곽선을 돌려 만든다
 function lathe(prof,seg){const P=[],N=[];for(let k=0;k<prof.length-1;k++){const [r0,y0]=prof[k],[r1,y1]=prof[k+1],l=Math.hypot(r1-r0,y1-y0)||1,nr=(y1-y0)/l,ny=-(r1-r0)/l;
   for(let i=0;i<seg;i++){const a=i/seg*6.2832,b=(i+1)/seg*6.2832,v=(r,y,t)=>{P.push(r*Math.cos(t),y,r*Math.sin(t));N.push(nr*Math.cos(t),ny,nr*Math.sin(t))};v(r0,y0,a);v(r1,y1,a);v(r1,y1,b);v(r0,y0,a);v(r1,y1,b);v(r0,y0,b)}}return mesh(P,N)}
+function smooth(prof,seg){const P=[],N=[],n=prof.length;
+  const nm=prof.map((_,k)=>{const a=prof[Math.max(0,k-1)],b=prof[Math.min(n-1,k+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[1]-a[1])/l,-(b[0]-a[0])/l]});
+  for(let k=0;k<n-1;k++)for(let i=0;i<seg;i++){const v=(j,m)=>{const t=m/seg*6.2832,r=prof[j][0];P.push(r*Math.cos(t),prof[j][1],r*Math.sin(t));N.push(nm[j][0]*Math.cos(t),nm[j][1],nm[j][0]*Math.sin(t))};v(k,i);v(k+1,i);v(k+1,i+1);v(k,i);v(k+1,i+1);v(k,i+1)}
+  return mesh(P,N)}
 function boxMesh(){const P=[],N=[];for(let ax=0;ax<3;ax++)for(const s of[-1,1]){const q=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];for(const [u,v] of q){const p=[0,0,0],n=[0,0,0];p[ax]=s*.5;p[(ax+1)%3]=u*.5;p[(ax+2)%3]=v*.5;n[ax]=s;P.push(...p);N.push(...n)}}return mesh(P,N)}
 let M={},loc={};
 function initGL(){
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};const p=gl.createProgram();
   gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec3 p,n;uniform mat4 V;uniform vec3 T,S,R;varying vec3 N;varying float D;mat3 rx(float a){return mat3(1,0,0,0,cos(a),sin(a),0,-sin(a),cos(a));}mat3 ry(float a){return mat3(cos(a),0,-sin(a),0,1,0,sin(a),0,cos(a));}mat3 rz(float a){return mat3(cos(a),sin(a),0,-sin(a),cos(a),0,0,0,1);}void main(){mat3 m=ry(R.y)*rx(R.x)*rz(R.z);N=normalize(m*(n/S));gl_Position=V*vec4(m*(p*S)+T,1);D=gl_Position.w;}'));
-  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform vec3 C;uniform float A,E;varying vec3 N;varying float D;void main(){float d=max(dot(normalize(N),normalize(vec3(.4,.9,.5))),0.);vec3 c=C*mix(.58+.5*smoothstep(.0,.8,d),1.,E);c=mix(c,vec3(.75,.9,.97),clamp((D-45.)/55.,0.,1.));gl_FragColor=vec4(c,A);}'));
+  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform vec3 C;uniform float A,E;varying vec3 N;varying float D;void main(){float d=max(dot(normalize(N),normalize(vec3(.4,.9,.5))),0.);vec3 u=normalize(N);float l=.66+.12*u.y+.36*(dot(u,normalize(vec3(.4,.9,.5)))*.5+.5)*d;vec3 c=C*mix(l,1.,E);c=mix(c,vec3(.75,.9,.97),clamp((D-45.)/55.,0.,1.));gl_FragColor=vec4(c,A);}'));
   gl.linkProgram(p);gl.useProgram(p);['V','T','S','R','C','A','E'].forEach(k=>loc[k]=gl.getUniformLocation(p,k));loc.p=gl.getAttribLocation(p,'p');loc.n=gl.getAttribLocation(p,'n');gl.enableVertexAttribArray(loc.p);gl.enableVertexAttribArray(loc.n);gl.enable(gl.DEPTH_TEST);
-  const ball=[];for(let i=0;i<=10;i++){const a=-Math.PI/2+i/10*Math.PI;ball.push([Math.cos(a),Math.sin(a)])}
-  M={ball:lathe(ball,18),box:boxMesh(),cyl:lathe([[0,0],[1,0],[1,1],[0,1]],20),cone:lathe([[0,0],[1,0],[0,1]],18),rock:lathe([[0,-1],[.45,-.7],[.7,-.35],[1,0],[0,0]],9)};
+  const ball=[];for(let i=0;i<=24;i++){const a=-Math.PI/2+i/24*Math.PI;ball.push([Math.cos(a),Math.sin(a)])}
+  M={ball:smooth(ball,40),box:boxMesh(),cyl:lathe([[0,0],[1,0],[1,1],[0,1]],48),cone:lathe([[0,0],[1,0],[0,1]],40),rock:smooth([[0,-1],[.3,-.88],[.55,-.62],[.8,-.3],[1,0]],48)};
 }
 let alphaQ=[];
 function put(m,x,y,z,sx,sy,sz,c,o){o=o||{};if(o.a<1&&!o.now){alphaQ.push([m,x,y,z,sx,sy,sz,c,Object.assign({},o,{now:1})]);return}
@@ -229,11 +240,36 @@ function put(m,x,y,z,sx,sy,sz,c,o){o=o||{};if(o.a<1&&!o.now){alphaQ.push([m,x,y,
 const ball=(x,y,z,r,c,o)=>put('ball',x,y,z,r,r,r,c,o), box=(x,y,z,w,h,d,c,o)=>put('box',x,y,z,w,h,d,c,o), cyl=(x,y,z,r,h,c,o)=>put('cyl',x,y,z,r,h,r,c,o);
 
 /* ---------- 마을 ---------- */
+const HOUSES=[[-4.5,-3.5,'#ef8fb1'],[4.5,-4,'#6fa8dc']];
 // 섬: [x, z, 반지름, 색]. 0은 광장, 1~4는 미션 섬
 const ISLE=[[0,0,8,'#8fd17a'],[-20,-4,7,'#9bd66f'],[-14,-24,7,'#ffd08a'],[8,-27,7,'#a9c4ff'],[21,-8,7,'#d9b6f2']];
 const BRIDGE=[[0,1,0],[1,2,1],[2,3,2],[3,4,3],[4,0,4]]; // [시작, 끝, 필요한 완료 미션 수]
 const W={px:0,pz:4,ang:Math.PI,walk:0,goal:null,mode:'title',at:0,exp:null,t:0,cx:0,cz:0,zoom:1};
 const KEY={};
+const segDist=(x,z,a,b)=>{const [ax,az]=ISLE[a],[bx,bz]=ISLE[b],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));return Math.hypot(x-ax-t*dx,z-az-t*dz)};
+// 나무와 바위. 다리 입구는 비워 둔다
+const DECO=[];ISLE.forEach(([x,z,r],i)=>{for(let k=0;k<9;k++){const a=k*.7+i,fx=x+Math.cos(a)*(r-1),fz=z+Math.sin(a)*(r-1);if(Math.sin(a)>.5||BRIDGE.some(([p,q])=>segDist(fx,fz,p,q)<2.2))continue;DECO.push({i,x:fx,z:fz,tree:k%2===1})}});
+// 막힌 곳: 원 [x,z,반지름], 네모 [x1,x2,z1,z2]
+let SOLID=null;
+function solid(x,z){
+  if(!SOLID){const c=[],b=[];DECO.forEach(d=>c.push([d.x,d.z,d.tree?.5:.35]));HOUSES.forEach(([hx,hz])=>c.push([hx,hz,1.55]));
+    for(let i=1;i<=4;i++)c.push([...npcPos(i),.55]);
+    b.push([-1.6,1.6,-4.4,-2.65]);
+    {const [x,z]=spot(1);b.push([x-1.4,x+1.4,z-1,z+1],[x+2.1,x+3.1,z-.4,z+.4])}
+    {const [x,z]=spot(2);c.push([x,z,1.3]);b.push([x+2.1,x+2.9,z+.4,z+1.2])}
+    {const [x,z]=spot(3);b.push([x-3.2,x+3.3,z-.85,z+.85])}
+    {const [x,z]=spot(4);b.push([x-2.8,x+4.6,z-.5,z+.5])}
+    SOLID={c,b}}
+  const R=.4;return SOLID.c.some(([cx,cz,r])=>Math.hypot(x-cx,z-cz)<r+R)||SOLID.b.some(([a,b,c,d])=>x>a-R&&x<b+R&&z>c-R&&z<d+R);
+}
+const free=(x,z)=>onLand(x,z)&&!solid(x,z);
+// 장애물을 돌아가는 길 찾기 (격자 너비 우선 탐색)
+function findPath(sx,sz,tx,tz){
+  const G=.4,key=(i,j)=>i+','+j,start=[Math.round(sx/G),Math.round(sz/G)],from=new Map([[key(...start),null]]),q=[start];let best=start,bd=1e9;
+  for(let h=0;h<q.length;h++){const [i,j]=q[h],d=Math.hypot(i*G-tx,j*G-tz);if(d<bd){bd=d;best=q[h]}if(d<G)break;
+    for(const [a,b] of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const n=[i+a,j+b],k=key(...n);if(from.has(k)||!free(n[0]*G,n[1]*G)||(a&&b&&(!free(n[0]*G,j*G)||!free(i*G,n[1]*G))))continue;from.set(k,q[h]);q.push(n)}}
+  const path=[];for(let c=best;c;c=from.get(key(...c)))path.unshift([c[0]*G,c[1]*G]);path.shift();return path.length?path:null;
+}
 function onLand(x,z){
   if(ISLE.some(([ix,iz,r])=>Math.hypot(x-ix,z-iz)<r-.4))return true;
   return BRIDGE.some(([a,b,need])=>{if(S.done<need)return false;const [ax,az]=ISLE[a],[bx,bz]=ISLE[b],dx=bx-ax,dz=bz-az;const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));return Math.hypot(x-ax-t*dx,z-az-t*dz)<1.1});
@@ -263,10 +299,10 @@ function airship(x,y,z,fill){
 function drawWorld(){
   const t=W.t;
   ISLE.forEach(([x,z,r,c],i)=>{cyl(x,-.7,z,r,.7,c);put('rock',x,-.7,z,r*.96,r*.75,r*.96,'#a8774f');
-    for(let k=0;k<9;k++){const a=k*.7+i,fx=x+Math.cos(a)*(r-1),fz=z+Math.sin(a)*(r-1);if(Math.sin(a)>.5)continue;if(k%2){cyl(fx,0,fz,.18,1.1,'#8b5e34');ball(fx,1.7,fz,.85,['#4fae52','#7cc95a','#f0953f','#6f9de0','#b183d8'][i])}else ball(fx,.2,fz,.35,'#ffffff')}});
+    DECO.forEach(d=>{if(d.i!==i)return;if(d.tree){cyl(d.x,0,d.z,.18,1.1,'#8b5e34');ball(d.x,1.7,d.z,.85,['#4fae52','#7cc95a','#f0953f','#6f9de0','#b183d8'][i])}else ball(d.x,.2,d.z,.35,'#ffffff')})});
   BRIDGE.forEach(([a,b,need])=>{if(S.done<need)return;const [ax,az]=ISLE[a],[bx,bz]=ISLE[b],dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz),ry=Math.atan2(dx,dz);
     for(let d=ISLE[a][2]-.5;d<L-ISLE[b][2]+.8;d+=.8){const x=ax+dx*d/L,z=az+dz*d/L;box(x,-.12,z,2.2,.2,.6,'#c98f52',{ry});for(const s of[-1,1])cyl(x+s*Math.cos(ry)*1.1,0,z-s*Math.sin(ry)*1.1,.07,.7,'#8b5e34')}});
-  house(-4.5,-3.5,'#ef8fb1');house(4.5,-4,'#6fa8dc');
+  HOUSES.forEach(h=>house(...h));
   if(W.mode!=='launch'&&W.mode!=='fly')airship(0,0,-3.5,0);
   for(let i=0;i<14;i++){const x=((i*13+t*(.4+i%3*.2))%90)-45,z=-45+(i*17)%65,y=-7-(i%4)*2;ball(x,y,z,2,'#ffffff',{e:.8});ball(x+2,y-.3,z,1.4,'#ffffff',{e:.8})}
   for(let i=0;i<6;i++){const [x,z,r]=ISLE[i%5];balloon(x+Math.cos(i*2)*(r+2),4+Math.sin(t+i)*.5,z+Math.sin(i*2)*(r+1)-3,.5,['#ff7d9c','#ffd45c','#7fb6ff'][i%3])}
@@ -324,9 +360,9 @@ function screen(x,y,z){const v=[0,1,2,3].map(r=>VP[r]*x+VP[4+r]*y+VP[8+r]*z+VP[1
 function move(dt){
   W.walk=0;if(W.mode!=='walk')return;
   let dx=(KEY.ArrowRight||KEY.d?1:0)-(KEY.ArrowLeft||KEY.a?1:0),dz=(KEY.ArrowDown||KEY.s?1:0)-(KEY.ArrowUp||KEY.w?1:0);
-  if(dx||dz)W.goal=null;else if(W.goal){const [gx,gz]=W.goal[0];dx=gx-W.px;dz=gz-W.pz;if(Math.hypot(dx,dz)<.3){W.goal.shift();if(!W.goal.length)W.goal=null;return}}
-  const l=Math.hypot(dx,dz);if(!l)return;dx/=l;dz/=l;const sp=(W.goal?10:7)*dt,nx=W.px+dx*sp,nz=W.pz+dz*sp;let moved=false;
-  if(onLand(nx,W.pz)){W.px=nx;moved=true}if(onLand(W.px,nz)){W.pz=nz;moved=true}
+  if(dx||dz)W.goal=null;else if(W.goal){const [gx,gz]=W.goal[0];dx=gx-W.px;dz=gz-W.pz;if(Math.hypot(dx,dz)<.12){W.goal.shift();if(!W.goal.length)W.goal=null;return}}
+  const l=Math.hypot(dx,dz);if(!l)return;dx/=l;dz/=l;const sp=Math.min((W.goal?10:7)*dt,W.goal?l:9),nx=W.px+dx*sp,nz=W.pz+dz*sp;let moved=false;
+  if(free(nx,W.pz)){W.px=nx;moved=true}if(free(W.px,nz)){W.pz=nz;moved=true}
   if(!moved)W.goal=null;W.walk=1;W.ang=Math.atan2(dx,dz);
   const i=S.done+1;if(i<=4){const [x,z]=npcPos(i);if(Math.hypot(W.px-x,W.pz-z)<2.4){W.goal=null;mission(i-1)}}
   else if(Math.hypot(W.px,W.pz+2)<3.5){W.goal=null;launch()}
@@ -350,11 +386,9 @@ addEventListener('keyup',e=>KEY[e.key]=0);addEventListener('blur',()=>{for(const
 cv.addEventListener('pointerdown',e=>{if(W.mode!=='walk')return;const nx=e.clientX/innerWidth*2-1,ny=1-e.clientY/innerHeight*2;
   // 지면(y=0)과 화면 좌표의 교점
   const a=VP[0]-nx*VP[3],b=VP[8]-nx*VP[11],c=nx*VP[15]-VP[12],d=VP[1]-ny*VP[3],f=VP[9]-ny*VP[11],g=ny*VP[15]-VP[13],det=a*f-b*d;
-  const x=(c*f-b*g)/det,z=(a*g-c*d)/det;if(onLand(x,z))W.goal=[[x,z]]});
+  const x=(c*f-b*g)/det,z=(a*g-c*d)/det;if(onLand(x,z))W.goal=findPath(W.px,W.pz,x,z)});
 // 안내 버튼: 다리를 따라 다음 장소까지 자동으로 걷는다
-function guide(){const to=S.done<4?S.done+1:0;let near=0;ISLE.forEach(([x,z],i)=>{if(Math.hypot(W.px-x,W.pz-z)<Math.hypot(W.px-ISLE[near][0],W.pz-ISLE[near][1]))near=i});
-  const path=[];let i=near;const step=to===0?1:to>i?1:-1;path.push([ISLE[i][0],ISLE[i][1]]);while(i!==to){i=(i+step+5)%5;path.push([ISLE[i][0],ISLE[i][1]])}
-  if(to){const n=npcPos(to);path.push([n[0]+1,n[1]+.5])}else path.push([0,-1]);W.goal=path}
+function guide(){const n=S.done<4?npcPos(S.done+1):[0,-1.8];W.goal=findPath(W.px,W.pz,n[0],n[1]+(S.done<4?1.2:0))}
 
 /* ---------- 저장 ---------- */
 const classKey=(a,b)=>(a.replace(/\s+/g,'')+'__'+b.replace(/\s+/g,'')).replace(/[\/.#$\[\]]/g,'-');
